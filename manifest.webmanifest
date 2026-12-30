@@ -41,5 +41,11 @@
     }
    ]
   }
+ ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://venicegame.com/manifest.webmanifest"
+  }
  ]
 }

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<script>if(location.protocol==="http:"&&!/^(localhost|127\.|\[)/.test(location.hostname))location.replace("https:"+location.href.slice(5))</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f7f9">
+<title>Installa The Venice Game</title>
+<meta name="description" content="Venezia in 3D da girare a piedi, in barca e in skate. Storia, Battle Royale e partite con gli amici, dal telefono e senza installare niente.">
+<link rel="icon" href="gtvenice-192.png?v=2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="gtvenice-apple.png?v=2">
+<meta name="apple-mobile-web-app-title" content="Venice Game">
+<script>/* già dentro l'app: qui non c'è niente da fare. Di notte blu, con la stessa regola del sito */
+(function(){try{if(navigator.standalone||matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches)return location.replace("./")}catch(e){}
+var n=null;try{n=JSON.parse(localStorage.getItem("ln_night"))}catch(e){}var o=(new Date).getHours();if(n==="on"||(n!=="off"&&(o<7||o>17))){document.documentElement.className="n";document.querySelector('meta[name="theme-color"]').content="#081420"}})();</script>
+<style>
+@font-face{font-family:"Exo2V";src:url(exo2.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--b:#f4f7f9;--t:#12304a;--m:#566c80;--l:#dde5eb;--c:#fff;--a:#14808a;--p:#12304a;--q:#fff}
+.n{--b:#081420;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--c:#0f2030;--a:#3fc3cb;--p:#3fc3cb;--q:#081420}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--b);color:var(--t);font-family:"Exo2V",system-ui,-apple-system,sans-serif}
+main{max-width:380px;min-height:100vh;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(16px + env(safe-area-inset-bottom,0px))}
+header{margin:auto 0 0;text-align:center}
+header img{width:104px;height:104px}
+h1{margin:14px 0 6px;font-size:30px;font-weight:700;line-height:1.1}
+p{margin:0;text-wrap:balance;font-size:16px;line-height:1.45;color:var(--m)}
+#how{margin:28px 0 auto;min-height:176px}
+.go{display:block;width:100%;height:54px;border:0;border-radius:14px;background:var(--p);color:var(--q);font:600 18px/1 "Exo2V",system-ui,sans-serif;cursor:pointer}
+.go:active{transform:scale(.98)}
+ol{list-style:none;margin:0;padding:0 16px;border:1px solid var(--l);border-radius:14px;background:var(--c);counter-reset:s}
+li{counter-increment:s;display:flex;align-items:center;gap:14px;min-height:54px;padding:8px 0;font-size:16px;font-weight:500;line-height:1.35}
+li+li{border-top:1px solid var(--l)}
+li::before{content:counter(s);flex:none;width:12px;color:var(--a);font-weight:700}
+li span{flex:1} li small{display:block;font-size:13.5px;font-weight:400;color:var(--m)}
+li svg{flex:none;width:23px;height:23px;fill:none;stroke:var(--a);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#how p{text-align:center}
+footer{display:flex;flex-direction:column;align-items:center;padding-top:16px}
+footer button{min-height:44px;padding:0 16px;border:0;background:none;color:var(--a);font:600 16px/1 "Exo2V",system-ui,sans-serif;cursor:pointer}
+footer #gia{color:var(--m);font-size:14px;font-weight:500}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <header><img id="ico" src="app-game.webp" alt="" style="object-fit:contain"><h1 id="nome">The Venice Game</h1><p>Gira Venezia in 3D, a piedi e in barca. Gratis. Vale il tuo account di VeniceMaps e clickVenice.</p></header>
+  <div id="how" aria-live="polite"></div>
+  <footer><button id="sito">Continua nel browser</button><button id="gia">Ho già l'app</button></footer>
+</main>
+<script>
+/* Invito a installare (12.3). Ci si arriva da soli aprendo il sito dal browser senza l'app (script in cima a index.html) o da /installa.
+   Dove il browser lo permette c'è solo il tasto Installa; altrove i passi del telefono e del browser che si stanno usando. */
+const $ = s => document.querySelector(s), ua = navigator.userAgent, N = "The Venice Game";
+$("#nome").textContent = N; if (window.CV_NOME) $("#ico").src = "v-512.png";
+const segna = (d, k) => { try{ window[d].setItem(k, "1"); return true; }catch(e){ return false; } };
+const IC = {"share": "<path d=\"M12 3.5v11M8.5 7 12 3.5 15.5 7\"/><path d=\"M7.5 10.5H6v10h12v-10h-1.5\"/>", "plus": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"/><path d=\"M12 8.5v7M8.5 12h7\"/>", "dots": "<circle cx=\"12\" cy=\"5.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"18.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "hdots": "<circle cx=\"5.5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"18.5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "burger": "<path d=\"M4.5 7h15M4.5 12h15M4.5 17h15\"/>", "inst": "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"12.5\" rx=\"2\"/><path d=\"M12 7.5v5.5M9.5 10.8 12 13.3l2.5-2.5M8 20h8\"/>"};
+const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), AND = /Android/i.test(ua);
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|musical_ly|Telegram|GSA\/|; wv\)/i.test(ua);
+const br = /CriOS/.test(ua) ? "Chrome" : /FxiOS|Firefox/.test(ua) ? "Firefox" : /SamsungBrowser/.test(ua) ? "Samsung" : /Edg/.test(ua) ? "Edge" : /OPR\/|OPiOS|OPT\/|Opera/.test(ua) ? "Opera" : /DuckDuckGo/.test(ua) ? "DuckDuckGo" : /Chrome/.test(ua) ? "Chrome" : "Safari";
+const li = (ic, t, s) => `<li><span>${t}${s ? `<small>${s}</small>` : ""}</span>${ic ? `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg>` : ""}</li>`, ol = (...L) => `<ol>${L.join("")}</ol>`;
+function passi(){
+  if (inApp) return ol(li("hdots", "Tocca il menu in alto"), li("", `Scegli «Apri nel browser»`, "Da dentro un'altra app non si può installare."));
+  if (IOS){
+    if (br === "Safari") return ol(li("share", "Tocca Condividi", "Se non lo vedi, tocca prima i tre puntini accanto all'indirizzo."), li("plus", "Aggiungi alla schermata Home"), li("", "Tocca Aggiungi"));
+    if (br === "Chrome" || br === "Edge") return ol(li("share", "Tocca Condividi", br === "Chrome" ? "In alto, accanto all'indirizzo." : "Nel menu in basso."), li("plus", "Aggiungi alla schermata Home"), li("", "Tocca Aggiungi"));
+    return `<p>Per installarla apri <b>${location.host}</b> con Safari.</p>`;
+  }
+  if (AND) return br === "Samsung" ? ol(li("burger", "Tocca il menu", "In basso a destra."), li("plus", "Aggiungi pagina a", "Poi «Schermata Home»."), li("", "Tocca Aggiungi"))
+    : ol(li(br === "Edge" ? "hdots" : "dots", "Tocca il menu del browser"), li("inst", br === "Edge" ? "Aggiungi al telefono" : "Installa app", "O «Aggiungi a schermata Home»."), li("", "Conferma"));
+  if (br === "Firefox") return `<p>Dal computer si installa con Chrome o Edge.</p>`;
+  if (br === "Safari") return ol(li("", "Apri il menu File"), li("", "Aggiungi al Dock"), li("", "Conferma con Aggiungi"));
+  return ol(li("inst", "Clicca l'icona nella barra dell'indirizzo", "A destra, accanto alla stellina."), li("", "Clicca Installa"));
+}
+let ev = null, fatto = false;
+function paint(){
+  if (fatto){ $("#how").innerHTML = `<p>Fatto. Aprila dall'icona ${AND ? "sulla schermata Home" : "tra le tue app"}.</p>`; $("#gia").hidden = true; return; }
+  if (!ev){ $("#how").innerHTML = passi(); return; }
+  $("#how").innerHTML = `<button class="go">Installa</button>`;
+  $("#how .go").onclick = async () => { const e = ev; if (!e) return; ev = null; try{ e.prompt(); await e.userChoice; }catch(x){} if (!fatto) paint(); };
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); ev = e; try{ localStorage.removeItem("cv_installata"); }catch(x){} paint(); });
+addEventListener("appinstalled", () => { fatto = true; segna("localStorage", "cv_installata"); paint(); });
+const avanti = () => location.replace(segna("sessionStorage", "cv_sito") ? "./" : "./?sito=1");
+$("#sito").onclick = avanti; $("#gia").onclick = () => { segna("localStorage", "cv_installata"); avanti(); };
+/* Chrome su Android sa dire se l'app è già installata (related_applications nel manifest) */
+try{ if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(L => { if (L.length && !fatto){ segna("localStorage", "cv_installata"); avanti(); } }).catch(() => {}); }catch(e){}
+try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}); }catch(e){}
+/* il tasto Installa arriva un attimo dopo l'apertura: si aspetta prima di mostrare i passi, così non cambiano sotto il dito */
+if (!IOS && !inApp && /Chrome|Edge|Samsung/.test(br)) setTimeout(() => { if (!ev) paint(); }, 1200); else paint();
+</script>
+</body>
+</html>
