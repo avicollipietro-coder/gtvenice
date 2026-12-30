@@ -396,6 +396,7 @@ const TAB_IC = {
 // barra in basso: Barketplace, Naviga, meClick su tutte le pagine; Food e Servizi compaiono solo sulla loro pagina
 // Barketplace ha la sua pagina: lì il tasto è Barketplace, nelle altre app al suo posto c'è meBarca
 function tabModes(){ return ["mybarca", "meteo", "nautica", "move", "ship"].map(k => MODES.find(x => x.k === k)); }   // cinque tasti su tutte le pagine (richiesta di Pietro, 8.92)
+if (window.CV_NOME) document.querySelectorAll('img[src="logo.webp"],img.rpLogo').forEach(i => { i.src = i.classList.contains("rpLogo") ? "app-maps.webp" : "v-logo.webp"; i.alt = window.CV_NOME; });   // venicemaps.it: logo di VeniceMaps (12.8)
 const TAB_IMG = { mybarca: "mezzi/barca", meteo: "app-meteo", move: "app-move", ship: "logo-mark" };
 function buildDial(){
   $("#tabs").innerHTML = tabModes().map(x => x.k === "nautica"
@@ -693,7 +694,19 @@ const APPS = [
   ["news", "ClickNews", "#fff,#fff", `<svg viewBox="0 0 64 64" style="width:84%;height:84%"><g stroke="#102a43" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M50 22h7v27a5 5 0 0 1-10 0" fill="#ffc42e"/><path d="M8 11h42v38a5 5 0 0 0 5 5H14a6 6 0 0 1-6-6z" fill="#fff"/><path d="M14 17h30v8H14z" fill="#ff5a5f"/><path d="M14 31h13v13H14z" fill="#22959c"/><path d="M33 32h11M33 38h11M33 44h11M14 49h30" fill="none"/></g></svg>`],   // logo provvisorio: arriva quello di Pietro
   ["party", "ClickParty", "#fff,#fff", `<svg viewBox="0 0 1024 1024" style="width:92%;height:92%"><g stroke="#102a43" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"><path d="M430 60v110" fill="none"/><clipPath id="apPb"><circle cx="430" cy="500" r="330"/></clipPath><g clip-path="url(#apPb)" stroke="none"><path d="M100 170h660v660H100z" fill="#ff5a5f"/><path d="M100 170h330v220H100zM430 610h330v220H430z" fill="#ffc42e"/><path d="M430 170h330v220H430zM100 610h330v220H100zM290 390h140v220H290z" fill="#22959c"/></g><g fill="none"><path d="M118 390h624M118 610h624"/><ellipse cx="430" cy="500" rx="140" ry="330"/><circle cx="430" cy="500" r="330"/><path d="M850 130v110M795 185h110M900 350v70M865 385h70"/></g><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="#ff5a5f"/><path d="M480 470l410 160-138 48 138 128-44 42z" fill="#ffc42e" stroke="none"/><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="none"/></g></svg>`]];
 /* App con un sito loro (12.6): da VeniceMaps si va là, dove si installa o si continua nel browser. Nuovo sito = voce in AP_SITI. Su clickvenice.com restano dentro */
-const AP_SITI = { game: "venicegame.com" }, apSito = k => window.CV_NOME ? AP_SITI[k] : null, apVai = k => { try{ if (localStorage.getItem("ln_sync_dirty")) syncPush(); }catch(e){} window.open("https://" + AP_SITI[k] + "/", "_blank", "noopener"); };
+const AP_SITI = { game: "venicegame.com" }, apSito = k => window.CV_NOME ? AP_SITI[k] : null, apVai = k => { try{ if (localStorage.getItem("ln_sync_dirty")) syncPush(); }catch(e){} apFuori("https://" + AP_SITI[k] + "/"); };
+// Dall'app installata un altro sito si aprirebbe in una finestra sopra l'app (12.7): si chiede al telefono di aprire il browser vero. Se non succede niente entro 1,2 s resta la finestra
+function apFuori(u){
+  const w = () => window.open(u, "_blank", "noopener"), ua = navigator.userAgent; let app = false, via = null;
+  try{ app = !!navigator.standalone || matchMedia("(display-mode: standalone),(display-mode: fullscreen),(display-mode: minimal-ui)").matches; }catch(e){}
+  if (/Android/i.test(ua)) via = "intent://" + u.slice(8) + "#Intent;scheme=https;package=" + (/SamsungBrowser/.test(ua) ? "com.sec.android.app.sbrowser" : /EdgA/.test(ua) ? "com.microsoft.emmx" : "com.android.chrome") + ";S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+  else if ((/iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && Set.prototype.union) via = "x-safari-" + u;   // solo da iOS 17: prima darebbe un errore
+  if (!app || !via) return w();
+  let uscito = false; const via1 = () => { if (document.visibilityState === "hidden") uscito = true; }, via2 = () => { uscito = true; };
+  document.addEventListener("visibilitychange", via1); addEventListener("blur", via2); addEventListener("pagehide", via2);
+  setTimeout(() => { document.removeEventListener("visibilitychange", via1); removeEventListener("blur", via2); removeEventListener("pagehide", via2); if (!uscito) w(); }, 1200);
+  location.href = via;
+}
 const AP_FUORI = `<svg class="apF" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // chi ha giocato qui senza account: i progressi stanno solo su questo indirizzo, prima di uscire si propone di creare l'account
 function apGame(){
@@ -14372,6 +14385,10 @@ function gtvBoot(){
     if (R && !R.avvio && eta < 7 * 864e5){ const b = $("#gmCont"); b.hidden = false; b.onclick = () => { haptic(); ripr(false); }; $("#gmGioca").classList.remove("main"); }
     const vai = k => () => { haptic(); window.GTV_VAI = k; pick(); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
     $("#gmGioca").onclick = () => { haptic(); M.classList.add("modi"); }; $("#gmInd").onclick = () => { haptic(); M.classList.remove("modi"); };
+    { const b = $("#gmInst"); let app = false; try{ app = !!navigator.standalone || matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches; }catch(e){}   // «Installa app» (12.8): il gioco si installa da venicegame.com
+      b.hidden = !!(window.CV_SOLO && app && !document.fullscreenElement);
+      if (window.CV_SOLO) try{ navigator.getInstalledRelatedApps && navigator.getInstalledRelatedApps().then(L => { if (L.length) b.hidden = true; }).catch(() => {}); addEventListener("appinstalled", () => { b.hidden = true; }); }catch(e){}
+      b.onclick = async () => { haptic(); if (!window.CV_SOLO) return apFuori("https://venicegame.com/installa.html"); const e = instEvt; if (!e){ location.href = "installa.html"; return; } instEvt = null; try{ e.prompt(); await e.userChoice; }catch(x){} }; }
     $("#gmGar").onclick = vai("magazzino"); $("#gmImp").onclick = vai("impostazioni");
     try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "livello " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "versione " + APP_VER; }catch(e){}
     $("#gmStoria").onclick = () => { haptic(); store.set("ln_gtv_ripresa", { t: Date.now(), avvio: 1 }); pick(); };

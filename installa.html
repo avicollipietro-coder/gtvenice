@@ -51,7 +51,7 @@ button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 /* Invito a installare (12.3). Ci si arriva da soli aprendo il sito dal browser senza l'app (script in cima a index.html) o da /installa.
    Dove il browser lo permette c'è solo il tasto Installa; altrove i passi del telefono e del browser che si stanno usando. */
 const $ = s => document.querySelector(s), ua = navigator.userAgent, N = "The Venice Game";
-$("#nome").textContent = N; if (window.CV_NOME) $("#ico").src = "v-512.png";
+$("#nome").textContent = N; if (window.CV_NOME) $("#ico").src = "v-512.png?v=2";
 const segna = (d, k) => { try{ window[d].setItem(k, "1"); return true; }catch(e){ return false; } };
 const IC = {"share": "<path d=\"M12 3.5v11M8.5 7 12 3.5 15.5 7\"/><path d=\"M7.5 10.5H6v10h12v-10h-1.5\"/>", "plus": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"4\"/><path d=\"M12 8.5v7M8.5 12h7\"/>", "dots": "<circle cx=\"12\" cy=\"5.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"18.5\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "hdots": "<circle cx=\"5.5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"18.5\" cy=\"12\" r=\"1.4\" fill=\"currentColor\" stroke=\"none\"/>", "burger": "<path d=\"M4.5 7h15M4.5 12h15M4.5 17h15\"/>", "inst": "<rect x=\"3.5\" y=\"4\" width=\"17\" height=\"12.5\" rx=\"2\"/><path d=\"M12 7.5v5.5M9.5 10.8 12 13.3l2.5-2.5M8 20h8\"/>"};
 const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), AND = /Android/i.test(ua);
