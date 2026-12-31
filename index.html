@@ -61,10 +61,10 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <meta name="theme-color" content="#ffffff" id="tcMeta">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="gtvenice-apple.png?v=2">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Venice Game">
 <link rel="icon" type="image/png" href="favicon.png?v=2">
+<!-- fine del blocco clickVenice -->
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -95,13 +95,13 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   // solo iPhone/iPad: classi per le correzioni di schermo intero e barra in basso (Android resta com'è)
   (function(){ var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     if (!ios) return; var h = document.documentElement; h.classList.add("ios");
-    if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add("ios-pwa"); })();
+    if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add(/iPad/.test(ua) || navigator.platform === "MacIntel" ? "ipad-pwa" : "ios-pwa"); })();   // iPad: lì 100vh è più alto della finestra e tagliava la barra in basso (14.3)
 </script>
 <title>The Venice Game</title>
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
-<link rel="stylesheet" href="app.css?v=12.6">
+<link rel="stylesheet" href="app.css?v=14.3">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -346,7 +346,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- manovra durante la navigazione -->
     <div id="maneuver" class="hidden">
-      <div class="mic" id="mIcon">↑</div>
+      <div class="mic" id="mIcon" data-noico></div>
       <div class="mtx"><div class="mdist" id="mDist">–</div><div class="mtxt" id="mText">Calcolo il percorso…</div></div>
     </div>
 
@@ -362,11 +362,11 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- mini widget: tutti gli strumenti in un colpo d'occhio -->
     <div id="miniW">
-      <div class="mwc" data-mw="spd"><i>⚡</i><b id="mwSpd">–</b><small>km/h</small></div>
-      <div class="mwc" data-mw="vx"><i>📷</i><b id="mwVx">–</b><small id="mwVxL">velox</small></div>
-      <div class="mwc" data-mw="meteo"><i id="mwMetI">☁️</i><b id="mwMet">–</b><small id="mwMetL">meteo</small></div>
-      <div class="mwc" data-mw="tide"><i>🌊</i><b id="mwTide">–</b><small>marea</small></div>
-      <div class="mwc" data-mw="dep"><i>〰</i><b id="mwDep">–</b><small>scandaglio</small></div>
+      <div class="mwc" data-mw="spd"><small>Velocità</small><b><span id="mwSpd">–</span><em>km/h</em></b></div>
+      <div class="mwc" data-mw="vx"><small id="mwVxL">Velox</small><b id="mwVx">–</b></div>
+      <div class="mwc" data-mw="meteo"><small id="mwMetL">Meteo</small><b><span id="mwMet">–</span><i id="mwMetI"></i></b></div>
+      <div class="mwc" data-mw="tide"><small>Marea</small><b id="mwTide">–</b></div>
+      <div class="mwc" data-mw="dep"><small>Scandaglio</small><b id="mwDep">–</b></div>
     </div>
     <!-- strumenti -->
     <div id="inst">
@@ -409,14 +409,15 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
       <button class="fab" id="fabSat" title="Tipo di mappa" style="display:none">🗺️</button>
       <button class="fab" id="fabView" title="Prima persona / nord in alto" style="display:none">3D</button>
       <button class="fab" id="fabSet" title="Impostazioni della mappa"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      <button class="fab taxifab" id="fabMenu" title="Taxi" aria-label="Taxi"><img class="mz" src="mezzi/taxi-acqueo.webp" alt="" draggable="false"></button>
+      <button class="fab taxifab hidden" id="fabMenu" title="Taxi" aria-label="Taxi" hidden><img class="mz" src="mezzi/taxi-acqueo.webp" alt="" draggable="false"></button>
       <button class="fab big" id="fabGps" title="Venezia dall'alto · tocca per cambiare visuale" data-noico><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.6l5.5-2.4 6 2.4 5.5-2.4v13.4l-5.5 2.4-6-2.4-5.5 2.4z"/><path d="M9 4.2v13.4M15 6.6V20"/></svg></button>
     </div>
 
     <!-- impostazioni della mappa: tocca una voce per mostrarla o nasconderla -->
     <div id="setPanel" class="hidden">
       <div class="sh">MOSTRA SULLA MAPPA</div>
-      <button class="srow" data-set="vap"><svg viewBox="0 0 24 24"><path d="M3 16h18l-2.2 4H5.2z"/><rect x="6" y="9" width="12" height="7" rx="1.5"/><path d="M9.5 9V6.5h5V9M9 12.5h1.5M13.5 12.5H15"/></svg><span>ACTV / Alilaguna</span><i class="sw"></i></button>
+      <button class="srow" data-set="actv"><svg viewBox="0 0 24 24"><path d="M3 16h18l-2.2 4H5.2z"/><rect x="6" y="9" width="12" height="7" rx="1.5"/><path d="M9.5 9V6.5h5V9M9 12.5h1.5M13.5 12.5H15"/></svg><span>Battelli ACTV</span><i class="sw"></i></button>
+      <button class="srow" data-set="fermate"><svg viewBox="0 0 24 24"><path d="M4 9.5L12 4l8 5.5zM6.5 9.5V16M17.5 9.5V16M3.5 16h17"/><path d="M3.5 20c1.9-1.3 3.8-1.3 5.7 0s3.8 1.3 5.6 0 3.8-1.3 5.7 0"/></svg><span>Imbarcaderi</span><i class="sw"></i></button>
       <button class="srow" data-set="benzinai"><svg viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 8h5"/><path d="M14 10h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg><span>Benzinai</span><i class="sw"></i></button>
       <button class="srow" data-set="cantieri"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5l-5.6 5.6a1.6 1.6 0 0 0 2.3 2.3l5.6-5.6a4 4 0 0 0 5-5.4l-2.4 2.4-2.1-.4-.4-2.1z"/></svg><span>Cantieri nautici</span><i class="sw"></i></button>
       <button class="srow" data-set="correnti"><svg viewBox="0 0 24 24"><path d="M3 8c2.5-2 5-2 7.5 0s5 2 7.5 0"/><path d="M3 13c2.5-2 5-2 7.5 0s5 2 7.5 0"/><path d="M15 17.5h6M18.5 15l2.5 2.5-2.5 2.5"/></svg><span>Correnti di marea</span><i class="sw"></i></button>
@@ -847,7 +848,10 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=13.8"></script>
+<script src="app.js?v=14.3"></script>
+<script src="facciate.js?v=1"></script>
+<script src="navvista.js?v=3"></script>
+<script src="riprendi.js?v=1"></script>
 <script src="notte.js?v=11.2"></script>
 </body>
 </html>

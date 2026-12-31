@@ -2564,7 +2564,7 @@ function initMap(){
   map.on("dragstart", e => { if (e.originalEvent && !view3d) setFollow(false); if (e.originalEvent && TRK){ TRK.touched = true; if (TRK.follow){ TRK.follow = false; paintTrkBtn(); } } });
   map.on("pitch", rotMe); map.on("zoom", rotMe);
   map.on("zoomend", e => { if (!view3d || !e.originalEvent) return; const z = map.getZoom();
-    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set("ln_fpzoom", fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
+    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set(nvKey(), fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
   map.on("click", e => {
     if (window.ESP_ON) return;   // tropss sta correggendo la mappa (esplora.js)
     if (typeof DRAW !== "undefined" && DRAW) return;
@@ -3235,7 +3235,7 @@ function popupFor(f, ll){
   if (f.layer.id === "cantieri"){ const c = CANT[f.properties.i]; if (c) openCantiere(c); return; }
   if (f.layer.id === "benzinai"){ const b = FUEL_ALL[f.properties.i]; if (b) openFuel(b); return; }
   if (f.layer.id === "battelli" || f.layer.id === "battelli3d"){ const b = BOATS_ACTV[f.properties.i]; if (!b) return;   // percorso e fermate che mancano al capolinea
-    if (!b.s0){ trackBoat(b); return toast(`📡 Linea ${b.l} · posizione GPS vera${b.next ? " · prossima fermata " + b.next : ""}`); }
+    if (!b.s0){ trackBoat(b); return toast(b.L ? `Linea ${b.l}${b.next ? " · prossima fermata " + b.next : ""}` : "Battello ACTV: linea non comunicata"); }
     if (b.gps) toast(`📡 Linea ${b.l}: posizione GPS vera`);
     trackBoat(b); openCorsa({ linea: b.L, dir: b.d, la: b.s0[0], lng: b.s0[1], t: b.s0[3], tol: 60, az: b.az, boat: true, k: b.k }); return; }
   if (f.layer.id === "fermate" && appMode === "nautica"){ const c = f.geometry.coordinates; openFermata(f.properties.n, c[1], c[0]); return; }
@@ -3460,7 +3460,8 @@ function drawMan(force){
   const fc = manFeatures(P.lat, P.lng, heading, myAvatar(), null, manTiltLast);
   try{ MT3D.pos = { lat: P.lat, lng: P.lng }; MT3D.h = heading; MT3D.tilt = manTiltLast; mt3dSync(); }catch(e){}
   if (window.MT3D && MT3D.on && manWat) fc.features = [];   // in acqua col Cofano MT: al posto dei blocchetti c'è il modello 3D vero
-  map.getSource("meman").setData(fc);
+  if (fc.features.length || !drawMan.v) map.getSource("meman").setData(fc); else if (manPend){ manShown = manPend.P; manHShown = manPend.h; manPend = null; }   // col modello 3D i blocchetti sono vuoti: niente da rifare
+  drawMan.v = !fc.features.length;
 }
 // quando la mappa ha finito di caricare ricontrollo se sei sull'acqua (la barchetta compare o sparisce)
 let manWat = null, manWatHook = false, manTiltLast = 0;
@@ -3524,18 +3525,18 @@ $("#fabView").onclick = () => { setFirstPerson(!view3d); if (view3d) setFollow(t
 // prima persona: da vicino, la mappa gira con la bussola · altrimenti la mappa resta come la giri tu e vedi l'omino in 3D
 function setFirstPerson(on){
   view3d = on; if (on) CAM = "persona"; else if (CAM === "persona") CAM = "libera"; try{ paintCam(); }catch(e){} $("#fabView").classList.toggle("on", on); document.body.classList.toggle("fp", on); $("#fabView").title = on ? "Esci dalla prima persona" : "Prima persona (la mappa gira con la bussola)";
-  if (!map) return; const h = map.getContainer().clientHeight;
+  if (!map) return; if (typeof nvOn === "function") nvOn(on && !!NAV); const h = map.getContainer().clientHeight;   // in navigazione: schermata leggera (navvista.js)
   const d3 = LY.d3 !== false;
   fpLock(on); if (on){ follow = true; camC = null; }
-  if (on) map.easeTo({ center: lastPos ? [lastPos.lng, lastPos.lat] : map.getCenter(), zoom: fpZoom, pitch: d3 ? 72 : 0, bearing: heading, padding: { top: h / 3, bottom: 0, left: 0, right: 0 }, duration: 900 });
+  if (on) map.easeTo({ center: lastPos ? [lastPos.lng, lastPos.lat] : map.getCenter(), zoom: fpZoom, pitch: d3 ? nvPitch() : 0, bearing: heading, padding: { top: nvPad(h), bottom: 0, left: 0, right: 0 }, duration: 900 });
   else map.easeTo({ pitch: d3 ? 50 : 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
 }
 // prima persona: barra + / − a destra. Zoom attorno all'avatar, la distanza scelta resta (come col pizzico)
 const FPZ_MIN = 14.5, FPZ_MAX = 21;
-function fpZoomPaint(){ const a = $("#fpZin"), b = $("#fpZout"); if (a) a.disabled = fpZoom >= FPZ_MAX - 0.01; if (b) b.disabled = fpZoom <= FPZ_MIN + 0.01; }
+function fpZoomPaint(){ const S = typeof NV !== "undefined" && NV.on && NV.solo, a = $("#fpZin"), b = $("#fpZout"); if (a) a.disabled = !S && fpZoom >= FPZ_MAX - 0.01; if (b) b.disabled = !S && fpZoom <= FPZ_MIN + 0.01; }
 function fpZoomStep(d){
-  if (!map || !view3d) return;
-  fpZoom = Math.max(FPZ_MIN, Math.min(FPZ_MAX, Math.round((map.getZoom() + d) * 2) / 2)); store.set("ln_fpzoom", fpZoom);
+  if (!map || !view3d || nvZoom(d)) return;
+  fpZoom = Math.max(FPZ_MIN, Math.min(FPZ_MAX, Math.round((map.getZoom() + d) * 2) / 2)); store.set(nvKey(), fpZoom);
   map.easeTo({ zoom: fpZoom, around: map.getCenter(), duration: 250, essential: true }); fpZoomPaint(); buzz && buzz([10]);
 }
 (() => { const bind = (id, d) => { const b = $(id); if (!b) return;
@@ -3698,6 +3699,7 @@ function frame(){
     if (hav(c.lat, c.lng, TP[1], TP[0]) > 0.05) map.jumpTo({ center: [c.lng + (TP[0] - c.lng) * k, c.lat + (TP[1] - c.lat) * k] });
     return;
   }
+  if (typeof nvFrame === "function" && nvFrame()) return;
   const o = {};
   // in prima persona la telecamera gira insieme all'avatar disegnato (non prima): resta sempre dietro le sue spalle
   const hb = manHShown !== null && map.getZoom() >= MAN_MINZ ? manHShown : heading;
@@ -3717,8 +3719,8 @@ function camera(force){
   const h = map.getContainer().clientHeight;
   camC = { lat: lastPos.lat, lng: lastPos.lng };
   map.easeTo({ center: [lastPos.lng, lastPos.lat], zoom: force ? (view3d ? fpZoom : Math.max(map.getZoom(), 17.3)) : map.getZoom(),
-    bearing: view3d ? heading : map.getBearing(), pitch: view3d ? 72 : Math.max(map.getPitch(), force ? 50 : 0),
-    padding: { top: view3d ? h / 3 : 0, bottom: 0, left: 0, right: 0 }, duration: 700, essential: true });
+    bearing: view3d ? heading : map.getBearing(), pitch: view3d ? nvPitch() : Math.max(map.getPitch(), force ? 50 : 0),
+    padding: { top: view3d ? nvPad(h) : 0, bottom: 0, left: 0, right: 0 }, duration: 700, essential: true });
 }
 
 /* ---------- zone controllate e bassi fondali ---------- */
@@ -5070,6 +5072,10 @@ $("#fabRec").onclick = () => { if (REC) stopRec(); else { if (watchId === null){
 
 /* ---------- navigazione ---------- */
 let NAV = null, PLAN = null, startMarker = null, searchTarget = "to", planSeq = 0;
+/* indicazione in alto: freccia a tratto al posto del carattere */
+const MI_P = { su: "M12 20V5M6 11l6-6 6 6", dx: "M6 20v-7a4 4 0 0 1 4-4h9M14 4l5 5-5 5", sx: "M18 20v-7a4 4 0 0 0-4-4H5M10 4L5 9l5 5", dxl: "M8 20v-6l9-9M9.500 5H17v7.500", sxl: "M16 20v-6L7 5M14.500 5H7v7.500", inv: "M17 20V9a5 5 0 0 0-10 0v7M3 12l4 4 4-4", meta: "M6 21V4M6 5h12l-3 4 3 4H6", giro: "M5 12a7 7 0 1 0 2.200-5.100M5 4v4h4", att: "M6 12h.01M12 12h.01M18 12h.01" };
+const MI_C = { "↑": "su", "↱": "dx", "→": "dx", "↰": "sx", "←": "sx", "↗": "dxl", "↖": "sxl", "↶": "inv", "↩": "inv", "⚐": "meta", "⚑": "meta", "⟲": "giro", "…": "att" };
+function mIco(c){ const e = $("#mIcon"), k = MI_C[String(c || "").replace(/\uFE0F/g, "").trim()]; if (e.dataset.c === c) return; e.dataset.c = c; if (k) e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MI_P[k]}"/></svg>`; else e.textContent = c; }
 async function startNav(dest, opt){
   anteprima(false);   // in navigazione si rivede tutto
   if (!map){ toast("La mappa non è pronta."); return; }
@@ -5080,23 +5086,24 @@ async function startNav(dest, opt){
   document.body.classList.add("nav"); setFollow(true); setTimeout(() => setFirstPerson(true), 300);   // navigazione = vista da dietro l'omino
   { const me = NAV; setTimeout(() => { if (NAV === me && !view3d && lastPos){ setFollow(true); setFirstPerson(true); } }, 1800); }   // se l'anteprima o un calcolo l'hanno tolta, si rimette
   $("#searchBox").classList.add("hidden"); $("#routeBox").classList.add("hidden"); $("#maneuver").classList.remove("hidden"); $("#navBar").classList.remove("hidden");
-  $("#maneuver").classList.remove("off"); $("#mIcon").textContent = "…"; $("#mDist").textContent = dest.name; $("#mText").textContent = NAV.pending ? "Vai al punto di partenza" : "Preparo le rotte…";
+  $("#maneuver").classList.remove("off"); mIco("…"); $("#mDist").textContent = dest.name; $("#mText").textContent = NAV.pending ? "Vai al punto di partenza" : "Preparo le rotte…";
   if (destMarker) destMarker.remove();
   const el = document.createElement("div"); el.className = "dest";
   destMarker = new maplibregl.Marker({ element: el }).setLngLat([dest.lng, dest.lat]).addTo(map);
   const myNav = NAV;
   const from = opt.from || lastPos || (() => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; })();
-  if (!lastPos && !opt.from) toast("GPS non ancora pronto: calcolo dal centro della mappa.");
+  if (!lastPos && !opt.from && !opt.rip) toast("GPS non ancora pronto: calcolo dal centro della mappa.");
   if (walk){   // a piedi: percorso sulle calli e sui ponti, non si registra come tragitto in barca
     NAV.R = opt.R || walkAir(from, dest); NAV.lastCalc = Date.now();
     if (!opt.R) walkRoute(from, dest).then(W => { if (NAV === myNav){ NAV.R = W; NAV.idx = 0; NAV.done = 0; NAV.proj = null; drawRoute(); navTick(lastPos); } });
     drawRoute();
     if (!lastPos){ const b = new maplibregl.LngLatBounds(); NAV.R.pts.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 80, duration: 800 }); droneStart(); }
     else { setFollow(true); camera(true); }
-    navTick(lastPos); say(NAV.pending ? "Vai al punto di partenza" : "Percorso a piedi calcolato");
+    navTick(lastPos); say(NAV.pending ? "Vai al punto di partenza" : opt.rip ? "Navigazione ripresa" : "Percorso a piedi calcolato");
     return;
   }
-  if (!G.done){
+  if (!G.done && opt.rip && opt.R) loadGraph();   // guida ripresa: la rotta c'è già, la rete dei canali arriva intanto
+  if (!G.done && !(opt.rip && opt.R)){
     NAV.R = computeRoute(from, dest);           // intanto linea d'aria, così non resta bloccato
     drawRoute(); navTick(lastPos);
     $("#etaSub").textContent = "Scarico la rete dei canali…";
@@ -5107,18 +5114,18 @@ async function startNav(dest, opt){
     return;
   }
   NAV.R = opt.R || computeRoute(from, dest); NAV.lastCalc = Date.now();
-  if (opt.R && opt.R.quick) setTimeout(() => {   // rotta del piano ancora rapida: la rifinisce dopo che la visuale è passata in prima persona
+  if (opt.R && opt.R.quick && !opt.rip) setTimeout(() => {   // rotta del piano ancora rapida: la rifinisce dopo che la visuale è passata in prima persona
     if (NAV !== myNav || NAV.pending) return; let F = null; try{ F = computeRoute(lastPos || from, dest); }catch(e){}
     if (F && !F.nessuno && NAV === myNav){ NAV.R = F; NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.lastCalc = Date.now(); drawRoute(); navTick(lastPos); } }, 2500);
   drawRoute();
   if (!lastPos){ const b = new maplibregl.LngLatBounds(); NAV.R.pts.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 80, duration: 800 }); droneStart(); }
   else { setFollow(true); camera(true); }
   navTick(lastPos); if (!NAV.pending) startRec(true);
-  if (NAV.pending) say("Vai al punto di partenza"); else say(NAV.R.src === "lavoro" ? "Percorso calcolato sui tragitti abituali" : "Percorso calcolato");
+  if (NAV.pending) say("Vai al punto di partenza"); else say(opt.rip ? "Navigazione ripresa" : NAV.R.src === "lavoro" ? "Percorso calcolato sui tragitti abituali" : "Percorso calcolato");
 }
 function stopNav(){
   if (REC && REC.auto) stopRec();
-  NAV = null; document.body.classList.remove("nav");
+  NAV = null; if (typeof nvOn === "function") nvOn(false); document.body.classList.remove("nav");
   $("#searchBox").classList.remove("hidden"); $("#maneuver").classList.add("hidden"); $("#navBar").classList.add("hidden");
   if (destMarker){ destMarker.remove(); destMarker = null; }
   if (startMarker){ startMarker.remove(); startMarker = null; }
@@ -5400,7 +5407,7 @@ function navTick(p){
     const o = NAV.origin, d0 = hav(p.lat, p.lng, o.lat, o.lng);
     if (d0 < 80){ NAV.pending = false; NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.lastCalc = Date.now(); say("Sei alla partenza, inizia la navigazione"); buzz(150); if (NAV.travel !== "piedi") startRec(true); }
     else {
-      $("#maneuver").classList.remove("off"); $("#mIcon").textContent = "⚐"; $("#mDist").textContent = fmtDist(d0);
+      $("#maneuver").classList.remove("off"); mIco("⚐"); $("#mDist").textContent = fmtDist(d0);
       $("#mText").textContent = "Vai al punto di partenza" + (o.name ? " · " + o.name : "");
       $("#eta").textContent = `Percorso ${fmtDist(R.len)}`; $("#etaSub").textContent = "La guida parte quando arrivi alla partenza";
       drawRoute(); return;
@@ -5413,17 +5420,17 @@ function navTick(p){
   const toDest = Math.min(hav(p.lat, p.lng, NAV.dest.lat, NAV.dest.lng), R.end ? hav(p.lat, p.lng, R.end.lat, R.end.lng) : Infinity);   // in barca si arriva al punto d'acqua più vicino
   if (toDest < 30){
     if (!NAV.arrived){ NAV.arrived = true; say(R.walkMin ? "Sei arrivato con la barca. Poi " + R.walkMin + " minuti a piedi" : "Sei arrivato"); buzz([200, 100, 200]); if (REC && REC.auto) stopRec(); }
-    $("#mIcon").textContent = "⚑"; $("#mDist").textContent = "Sei arrivato"; $("#mText").textContent = NAV.dest.name;
+    mIco("⚑"); $("#mDist").textContent = "Sei arrivato"; $("#mText").textContent = NAV.dest.name;
     $("#eta").textContent = "Arrivato"; $("#etaSub").textContent = NAV.dest.name; drawRoute(); return;
   }
   if (!pr){
     // fuori dal corridoio: si ricalcola solo se resti fuori per qualche secondo (un salto del GPS non conta)
     NAV.offSince = NAV.offSince || Date.now();
     if (Date.now() - NAV.offSince < 7000){ drawRoute(); return; }
-    $("#maneuver").classList.add("off"); $("#mIcon").textContent = "⟲"; $("#mDist").textContent = "Fuori percorso"; $("#mText").textContent = "Ricalcolo…";
+    $("#maneuver").classList.add("off"); mIco("⟲"); $("#mDist").textContent = "Fuori percorso"; $("#mText").textContent = "Ricalcolo…";
     if (NAV.travel === "piedi"){
       if (Date.now() - NAV.lastCalc > 15000){ NAV.lastCalc = Date.now(); say("Ricalcolo il percorso"); const me = NAV; walkRoute(p, NAV.dest).then(W => { if (NAV === me){ NAV.R = W; NAV.idx = 0; NAV.done = 0; NAV.proj = null; drawRoute(); } }); }
-    } else if (Date.now() - NAV.lastCalc > 8000){ NAV.lastCalc = Date.now(); NAV.R = navReroute(p, NAV.dest); NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.offSince = 0; say("Ricalcolo il percorso"); drawRoute(); }
+    } else if (G.done && Date.now() - NAV.lastCalc > 8000){ NAV.lastCalc = Date.now(); NAV.R = navReroute(p, NAV.dest); NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.offSince = 0; say("Ricalcolo il percorso"); drawRoute(); }
     return;
   }
   NAV.offSince = 0;
@@ -5432,12 +5439,12 @@ function navTick(p){
   const nx = R.steps.find(s => s.at > done + 5);
   if (nx){
     const dd = nx.at - done;
-    $("#mIcon").textContent = nx.icon; $("#mDist").textContent = fmtDist(Math.max(10, dd));
-    $("#mText").textContent = nx.turn + (nx.name ? " in " + nx.name : "");
+    mIco(nx.icon); $("#mDist").textContent = fmtDist(Math.max(10, dd));
+    { const h = nx.name ? esc(nx.turn) + " in <b>" + esc(nx.name) + "</b>" : "<b>" + esc(nx.turn) + "</b>", e = $("#mText"); if (e.dataset.h !== h || !e.children.length){ e.dataset.h = h; e.innerHTML = h; } }
     const key = nx.at + "|" + (dd < 90 ? "near" : "far");
     if (NAV.spoken !== key && (dd < 90 || (dd < 400 && dd > 250))){ NAV.spoken = key; say((dd < 90 ? "" : "Tra " + fmtDist(dd) + ", ") + nx.turn.toLowerCase() + (nx.name ? " in " + nx.name : "")); }
   } else {
-    $("#mIcon").textContent = "↑"; $("#mDist").textContent = fmtDist(rest); $("#mText").textContent = "Prosegui fino a " + NAV.dest.name;
+    mIco("↑"); $("#mDist").textContent = fmtDist(rest); $("#mText").textContent = "Prosegui fino a " + NAV.dest.name;
   }
   // in barca il tempo è sempre calcolato ai limiti dei canali (o alla planata scelta da Trops), non alla velocità a cui vai adesso
   const boatEta = !R.walk && R.cs && R.spd;
@@ -5446,7 +5453,7 @@ function navTick(p){
   const arr = new Date(Date.now() + restS * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   NAV.restM = rest; NAV.arrAt = Date.now() + restS * 1000;   // per lo schema delle tappe (tocca la barra)
   $("#eta").textContent = `${min} min · ${fmtDist(rest)}`;
-  $("#etaSub").textContent = `Arrivo ${arr} · ` + (rr ? `${R.fast ? "⚡ " : ""}qui ${Math.round(rr.v)} km/h · media ${Math.round(rest / Math.max(1, rr.sec) * 3.6)} km/h`
+  $("#etaSub").textContent = `Arrivo ${arr} · ` + (rr ? `qui ${Math.round(rr.v)} km/h`
     : R.walk ? (R.src === "aria" ? "a piedi, linea d'aria" : "a piedi") : R.src === "lavoro" ? "tragitti abituali" : R.src === "rete" ? "rete dei canali" : "linea d'aria");
   drawRoute();
 }
@@ -6048,10 +6055,12 @@ let INST = Object.assign({ speed: true, depth: false, tide: false, head: false, 
 Object.assign(INST, { speed: true, velox: true, tide: true, depth: true }); INST.bridge = false; INST.head = false;
 // cosa si vede sulla mappa in Nautica (finestrella delle impostazioni)
 // impostazioni di chi apre il sito la prima volta (poi valgono le sue scelte)
-let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: false, actv: true, alilaguna: true, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
+let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: false, actv: true, fermate: true, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
 // 12.0: webcam spente e battelli accesi anche per chi aveva già le sue impostazioni, una volta sola (LY.v)
-if (LY.v !== 2){ Object.assign(LY, { webcam: false, actv: true, alilaguna: true, v: 2 }); store.set("ln_layers", LY); }
-if (CV_GTV) LY.actv = LY.alilaguna = false;   // nel gioco i battelli di Naviga non servono
+if (!(LY.v >= 2)) Object.assign(LY, { webcam: false, actv: true });
+// 14.3: imbarcaderi e battelli sono due voci separate; chi aveva spento la voce unica le ritrova spente tutte e due
+if (LY.v !== 3){ LY.fermate = LY.actv !== false; delete LY.alilaguna; LY.v = 3; store.set("ln_layers", LY); }
+if (CV_GTV) LY.actv = LY.fermate = false;   // nel gioco i battelli di Naviga non servono
 if (CV_GTV) LY.d3 = true;   // GTVenice sempre in 3D: «Edifici 3D» spento in Naviga (segue l'account) toglieva nave, imbarcaderi e palazzi dal gioco
 // sempre visibili (non si tolgono più dal menu): secca, bricole, la tua barca, canali lagunari, segnalazioni, rive di sosta.
 // Tesori: solo nel videogioco. Esperienze: tolte per ora (torneranno nella modalità turista).
@@ -7338,7 +7347,7 @@ function applyMapMode(){
   paintSet();
 }
 /* ---------- impostazioni della mappa: tocca una voce per mostrarla o nasconderla ---------- */
-function setGet(k){ return k === "vap" ? LY.actv !== false && LY.alilaguna !== false : k === "water" ? !!INST.water : k === "sat" ? mapMode === "sat" : LY[k] !== false; }
+function setGet(k){ return k === "water" ? !!INST.water : k === "sat" ? mapMode === "sat" : LY[k] !== false; }
 function paintSet(){ document.querySelectorAll("#setPanel [data-set]").forEach(b => b.classList.toggle("on", setGet(b.dataset.set))); }
 // 2D: mappa piatta, niente rilievi (edifici, bricole 3D, omino) · 3D: mappa inclinabile con i rilievi
 function apply3d(anim){
@@ -7346,7 +7355,7 @@ function apply3d(anim){
   try{ map.setMaxPitch(d3 || GM ? 80 : 0); }catch(e){}
   if (GM){}   // nel gioco la telecamera resta alle spalle dell'omino
   else if (!d3 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: anim ? 500 : 0 });
-  else if (d3 && anim && map.getPitch() < 5) map.easeTo({ pitch: view3d ? 72 : 50, duration: 500 });
+  else if (d3 && anim && map.getPitch() < 5) map.easeTo({ pitch: view3d ? nvPitch() : 50, duration: 500 });
   ["medot", "frdot"].forEach(id => { if (map.getLayer(id)) map.setLayerZoomRange(id, 0, d3 ? MAN_MINZ : 24); });
   applyMapMode();
 }
@@ -7357,10 +7366,8 @@ document.querySelectorAll("#setPanel [data-set]").forEach(b => b.onclick = () =>
   const k = b.dataset.set;
   if (k === "water"){ INST.water = !INST.water; store.set("ln_inst", INST); paintInst(); applyMapMode(); if (INST.water){ loadTide(); loadChart(); drawFondo(); } }
   else if (k === "sat"){ mapMode = mapMode === "sat" ? "simple" : "sat"; store.set("ln_mapmode", mapMode); applyMapMode(); }
-  else if (k === "vap"){ const on = !setGet("vap"); LY.actv = LY.alilaguna = on; store.set("ln_layers", LY); layerVis(); mkVis();
-    if (appMode === "nautica" && on){ loadFermate(); actvStart(); } else actvStop(); setBattelliFilter(); }
   else { LY[k] = !setGet(k); store.set("ln_layers", LY); if (k === "d3") apply3d(true); else if (k === "correnti") corrToggle(); else layerVis(); mkVis();
-    if (k === "actv" || k === "alilaguna"){ if (appMode === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); } else actvStop(); setBattelliFilter(); } }
+    if (k === "fermate" && LY.fermate) loadFermate(); if (k === "actv"){ actvAvv = 0; if (appMode === "nautica" && LY.actv) actvStart(); else actvStop(); setBattelliFilter(); } }
   paintSet(); try{ haptic(); }catch(e){}
 });
 paintSet();
@@ -7632,9 +7639,10 @@ function pole(lat, lng, dx, dy, r){
   for (let i = 0; i <= 10; i++){ const a = i / 10 * 2 * Math.PI; ring.push([lng + (dx + r * Math.cos(a)) * kx, lat + (dy + r * Math.sin(a)) * ky]); }
   return [ring];
 }
-function drawBric3d(){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non serve */
+function drawBric3d(forza){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non serve */
   if (!map || !map.getSource("bric3d") || !BRIC.length) return;
-  const c = map.getCenter(), feats = [];
+  // in prima persona ogni fotogramma è un «moveend»: prima qui si rifacevano tutte le bricole 60 volte al secondo
+  const c = map.getCenter(), feats = [], B0 = drawBric3d.a; if (!forza && B0 && B0.n === BRIC.length && B0.b === BRIC && map.getSource("bric3d") === B0.s && Math.abs(B0.lat - c.lat) < .002 && Math.abs(B0.lng - c.lng) < .003) return; drawBric3d.a = { lat: c.lat, lng: c.lng, n: BRIC.length, b: BRIC, s: map.getSource("bric3d") };
   for (const b of BRIC){
     if (Math.abs(b.lat - c.lat) > 0.012 || Math.abs(b.lng - c.lng) > 0.016) continue;   // solo quelle vicine (circa 1,3 km)
     const top = bricTop(b.col);
@@ -7668,7 +7676,7 @@ function setAppMode(m){
   if (m !== "nautica" && PLAN) closePlan();
   if (m === "market"){ loadPartners(); dlvEnter(); } else { const o = $("#dlvPick"); if (o) o.remove(); }
   layerVis();
-  if (m === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); setBattelliFilter(); } else actvStop();
+  if (m === "nautica" && LY.fermate) loadFermate(); if (m === "nautica" && LY.actv){ actvStart(); setBattelliFilter(); } else actvStop();
   if (m === "trasporti"){ loadFermate(); renderTr(); }
   const ft = $("#fabTr"); if (ft) ft.classList.toggle("on", m === "trasporti");
 }
@@ -7848,7 +7856,7 @@ let ORW = null, orN = 0; const ORQ = new Map();
 function orari(f, q){
   return new Promise((ok, ko) => {
     if (ORW === false) return ko("orari");
-    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=3", { type: "module" });
+    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=4", { type: "module" });
       ORW.onmessage = e => { const p = ORQ.get(e.data.id); if (!p) return; ORQ.delete(e.data.id); e.data.err ? p.ko(e.data.err) : p.ok(e.data.r); };
       ORW.onerror = () => { ORW = false; ORQ.forEach(p => p.ko("orari")); ORQ.clear(); };
     }catch(e){ ORW = false; return ko(e); }
@@ -8033,7 +8041,7 @@ async function doPlan(){
   }catch(e){ $("#trRes").innerHTML = `<p class="trnote">Non riesco a calcolare: controlla la connessione.</p>`; }
   renderPlan();
 }
-/* ---------- battelli ACTV e Alilaguna sulla mappa: posizione stimata dall'orario (senza ritardi) ---------- */
+/* ---------- battelli ACTV sulla mappa: solo la posizione vera del GPS di bordo (14.3), mai calcolata dall'orario ---------- */
 let BOATS_ACTV = [], actvRaw = null, actvFetchT = null, actvAnimT = null, actvAt = 0;
 // colori ufficiali-indicativi per linea (ACTV) e per colore della linea (Alilaguna)
 const ALI_COL = { blu:"#0a4fa0", arancio:"#e8731c", rossa:"#cc2b2b", rosso:"#cc2b2b", verde:"#1f8a3b", gialla:"#d9b40a", giallo:"#d9b40a", oro:"#b8860b", viola:"#7b1fa2" };
@@ -8064,9 +8072,9 @@ function boatImgName(color, ali){ return "boat|" + (ali ? "a" : "v") + "|" + col
 function ensureBoatImage(color, ali){ const n = boatImgName(color, ali); if (map && !map.hasImage(n)) map.addImage(n, boatImg(color, ali), { pixelRatio: 2 }); return n; }
 function setBattelliFilter(){
   if (!map || !map.getLayer("battelli")) return;
-  let fil = ["match", ["get", "al"], 1, LY.alilaguna !== false, LY.actv !== false];
+  let fil = ["literal", LY.actv !== false];
   if (TRK && TRK.kind === "boat") fil = ["all", fil, ["!=", ["get", "k"], TRK.k]];   // il battello seguito si disegna a parte, fluido a ogni fotogramma
-  map.setFilter("battelli", fil); if (map.getLayer("battelli-lbl")) map.setFilter("battelli-lbl", fil); if (map.getLayer("battelli-gps")) map.setFilter("battelli-gps", ["all", ["==", ["get", "gps"], 1], fil]); if (map.getLayer("battelli3d")) map.setFilter("battelli3d", fil);
+  map.setFilter("battelli", fil); if (map.getLayer("battelli-lbl")) map.setFilter("battelli-lbl", fil); if (map.getLayer("battelli3d")) map.setFilter("battelli3d", fil);
   try{ ["battelli", "battelli-lbl", "battelli3d"].forEach(id => { ORIGF[id] = fil; }); if (HIDDEN.size) hideApply(); }catch(e){}
 }
 // vaporetti in 3D da vicino, col colore della loro linea (scafo e tetto), cabina bianca con i finestrini
@@ -8086,20 +8094,16 @@ function vapGeo(lng, lat, ang, col, ali, out, props){
 function addBoatsLayer(){
   if (!map || map.getSource("battelli")) return;
   map.addSource("battelli3d", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  map.addLayer({ id: "battelli3d", type: "fill-extrusion", source: "battelli3d", minzoom: 14.8, layout: { visibility: appMode === "nautica" && (LY.actv || LY.alilaguna) ? "visible" : "none" },
+  map.addLayer({ id: "battelli3d", type: "fill-extrusion", source: "battelli3d", minzoom: 14.8, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none" },
     paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
   map.addSource("battelli", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   if (!map.hasImage("battello")) map.addImage("battello", battelloIcon(), { pixelRatio: 2 });
-  map.addLayer({ id: "battelli-gps", type: "circle", source: "battelli", minzoom: 10.5, filter: ["==", ["get", "gps"], 1], layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none" },
-    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 7, 14, 13, 17, 22], "circle-color": "#22c55e", "circle-opacity": 0.28, "circle-stroke-color": "#16a34a", "circle-stroke-width": 2, "circle-stroke-opacity": 0.9 } });
-  setInterval(() => { if (!map.getLayer("battelli-gps") || document.hidden) return; addBoatsLayer.on = !addBoatsLayer.on;   // l'alone respira: si vede che è vivo
-    try{ map.setPaintProperty("battelli-gps", "circle-opacity", addBoatsLayer.on ? 0.38 : 0.12); }catch(e){} }, 1000);
   map.addLayer({ id: "battelli", type: "symbol", source: "battelli", minzoom: 10.5, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none",
     "icon-image": ["get", "img"], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.45, 14, 0.8, 17, 1.15], "icon-rotate": ["get", "a"],
     "icon-rotation-alignment": "map", "icon-pitch-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true },
-    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 14.8, ["case", ["==", ["get", "gps"], 1], 1, 0.55], 15.4, 0] } });
+    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 14.8, 1, 15.4, 0] } });
   if (map.getStyle().glyphs) map.addLayer({ id: "battelli-lbl", type: "symbol", source: "battelli", minzoom: 12.5, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none",
-    "text-field": ["case", ["==", ["get", "gps"], 1], ["concat", ["get", "l"], " · GPS"], ["concat", ["get", "l"], " · stimato"]], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8, 16, 11], "text-font": ["Noto Sans Bold", "Noto Sans Regular"], "text-allow-overlap": true, "text-ignore-placement": true },
+    "text-field": ["get", "l"], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8, 16, 11], "text-font": ["Noto Sans Bold", "Noto Sans Regular"], "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": ["get", "col"], "text-halo-color": "#ffffff", "text-halo-width": 1.6 } });
   setBattelliFilter();
 }
@@ -8130,7 +8134,7 @@ function battelloIcon(){
 function romeMinNow(){ const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return (+p.hour % 24) * 60 + +p.minute + +p.second / 60; }
 async function actvFetch(){
-  try{ const j = await ACTV("azione=posizioni"); if (j && Array.isArray(j.battelli)){ actvRaw = j.battelli; actvAt = Date.now(); actvPaint(); setTimeout(vpPrecompute, 1500); } }catch(e){}
+  try{ const j = await ACTV("azione=posizioni&vivi=" + (ACTV_LIVE ? ACTV_LIVE.L.map(v => v.trip).filter(Boolean).join(",") : "")); if (j && Array.isArray(j.battelli)){ actvRaw = j.battelli; actvAt = Date.now(); actvPaint(); } }catch(e){}
 }
 // una corsa si riconosce da linea, direzione e ora di partenza dal capolinea
 const boatKey = b => b[0] + "|" + b[2] + "|" + (b[4] && b[4][0] ? b[4][0][3] : "");
@@ -8150,48 +8154,27 @@ function boatPos(b, t0){
   }
   return null;
 }
+const ACTV_V0 = new Map();   // mezzo → dove l'ho visto la prima volta (1 = si muove)
 function actvPaint(){
-  if (!map || !map.getSource("battelli") || !actvRaw || appMode !== "nautica" || !(LY.actv || LY.alilaguna)) return;
+  if (!map || !map.getSource("battelli") || appMode !== "nautica" || !LY.actv) return;
   actvBudget = 6; actvDeadline = performance.now() + 25;   // pochi calcoli per volta: la mappa e la tua posizione restano fluide
   const t0 = romeMinNow(), feats = [], v3 = []; BOATS_ACTV = [];
   const near = map.getZoom() >= 14.6, BB = near ? map.getBounds() : null;   // i 3D solo da vicino e solo quelli inquadrati
-  const add = (pos, ang, b, o) => {   // b = corsa dell'orario (o null), o = { gps, vid, linea, stop }
-    const ali = !!b && b[3] === "Alilaguna", L = b ? b[0] : o.linea, col = lineColor(L, b ? b[3] : "ACTV"), img = ensureBoatImage(col, ali);
-    const k = o.vid ? "v" + o.vid : boatKey(b), i = BOATS_ACTV.length;
-    BOATS_ACTV.push({ l: L.replace(/^Alilaguna\s+/, ""), h: b ? cleanDir(b[2]) : "", az: b ? b[3] : "ACTV", next: b ? b[5] : o.stop, L, d: b ? b[2] : "", s0: b ? b[4][0] : null, k, raw: b, img, gps: o.gps ? 1 : 0, vid: o.vid || null });
-    feats.push({ type: "Feature", properties: { i, k, l: ali ? "AL" : L, a: ang, img, col, al: ali ? 1 : 0, gps: o.gps ? 1 : 0 }, geometry: { type: "Point", coordinates: pos } });
-    if (near && BB.contains(pos)) vapGeo(pos[0], pos[1], ang, col, ali, v3, { i, k, al: ali ? 1 : 0 });
-  };
-  // posizioni stimate dall'orario
-  const est = []; actvRaw.forEach(b => { const st = b[4]; if (!st || !st.length) return; const q = boatPos(b, t0); if (q) est.push({ b, q }); });
-  const live = ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 && ACTV_LIVE.L.length ? ACTV_LIVE.L : null;
-  if (!live){ est.forEach(e => add(e.q.pos, e.q.ang, e.b, {})); }
-  else {
-    // con il GPS ogni battello ACTV è quello vero (niente doppioni stimati): all'orario si chiede solo direzione e fermate.
-    // Abbinamento: coppie stessa linea più vicine prima; se il battello aveva già la sua corsa la tiene.
-    const pairs = [];
-    live.forEach((v, j) => { if (!v.linea) return; est.forEach((e, n) => { if (e.b[3] === "Alilaguna" || e.b[0] !== v.linea) return;
-      let d = hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]); if (ACTV_VM.get(v.id) === boatKey(e.b)) d *= 0.4; if (d < 3000) pairs.push([d, j, n]); }); });
-    pairs.sort((x, y) => x[0] - y[0]);
-    const uj = new Map(), un = new Set();
-    pairs.forEach(([, j, n]) => { if (uj.has(j) || un.has(n)) return; uj.set(j, n); un.add(n); });
-    // il feed spesso manda battelli senza linea: li abbino alla corsa dell'orario più vicina (entro 400 m, o quella che avevano già)
-    const p2 = [];
-    live.forEach((v, j) => { if (v.linea) return; est.forEach((e, n) => { if (e.b[3] === "Alilaguna" || un.has(n)) return;
-      let d = hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]); if (ACTV_VM.get(v.id) === boatKey(e.b)) d *= 0.4; if (d < 400) p2.push([d, j, n]); }); });
-    p2.sort((x, y) => x[0] - y[0]).forEach(([, j, n]) => { if (uj.has(j) || un.has(n)) return; uj.set(j, n); un.add(n); });
-    live.forEach((v, j) => { const n = uj.get(j), b = n != null ? est[n].b : null; if (b){ ACTV_VM.set(v.id, boatKey(b)); gpsDelay(v, b, t0); }
-      if (!v.linea && !b) return;   // senza linea e senza corsa vicina: mezzo fuori servizio o di deposito
-      const ang = gpsHeading(v, b); add(liveNow(v), ang, b, { gps: 1, vid: v.id, linea: v.linea || b[0], stop: v.stop }); });
-    // corse dell'orario senza nessun GPS vicino (linee che il feed non manda): restano stimate, come prima del GPS
-    est.forEach((e, n) => { if (un.has(n)) return;
-      if (e.b[3] !== "Alilaguna" && live.some(v => hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]) < 500)) return;
-      add(e.q.pos, e.q.ang, e.b, {}); });   // Alilaguna non ha il GPS: resta stimato
-  }
+  const C = new Map(); (actvRaw || []).forEach(b => { if (b[6]) C.set(b[6], b); });   // corse dell'orario col loro numero, lo stesso che manda il GPS
+  // si disegna solo dove dice il GPS; l'orario serve a sapere direzione, fermate e ritardo di quella corsa
+  (ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 ? ACTV_LIVE.L : []).forEach(v => {
+    const b = C.get(v.trip) || null, L = v.linea || (b ? b[0] : ""), v0 = ACTV_V0.get(v.id); if (!v0) ACTV_V0.set(v.id, [v.lat, v.lng]);
+    if (!L && v0 !== 1){ if (!v0 || hav(v0[0], v0[1], v.lat, v.lng) < 60) return; ACTV_V0.set(v.id, 1); }   // ACTV non dice la linea: grigio, e solo se si muove (fermo = deposito)
+    const col = L ? lineColor(L, "ACTV") : "#7d8f9b", img = ensureBoatImage(col, false), pos = [v.lng, v.lat], k = "v" + v.id, i = BOATS_ACTV.length;
+    if (b && v.seq !== 1) gpsDelay(v, b, t0);   // al capolinea in attesa non è in anticipo
+    const ang = gpsHeading(v, b), n = v.seq ? v.seq - 1 : 1, st = b ? b[4] : null, nx = st && st[Math.min(n, st.length - 1)], fm = nx ? nx[4] : (FERMATE.find(f => f.id === v.stop) || { n: "" }).n.replace(/\s*"[A-Z]\d?"\s*$/, "");
+    BOATS_ACTV.push({ l: L || "ACTV", h: b ? cleanDir(b[2]) : "", az: "ACTV", next: fm, L, d: b ? b[2] : "", s0: st ? st[Math.max(0, Math.min(n, st.length - 1) - 1)] : null, k, raw: b, img, gps: 1, vid: v.id });
+    feats.push({ type: "Feature", properties: { i, k, l: L || "ACTV", a: ang, img, col, al: 0, gps: 1 }, geometry: { type: "Point", coordinates: pos } });
+    if (near && BB.contains(pos)) vapGeo(pos[0], pos[1], ang, col, false, v3, { i, k, al: 0 });
+  });
   map.getSource("battelli").setData({ type: "FeatureCollection", features: feats });
   if (map.getSource("battelli3d") && (near || actvPaint.had)){ map.getSource("battelli3d").setData({ type: "FeatureCollection", features: v3 }); actvPaint.had = near; }
 }
-const ACTV_VM = new Map();   // mezzo GPS → corsa dell'orario abbinata
 /* ritardo dal GPS: dove si trova davvero il battello lungo la sua corsa e a che ora ci doveva essere secondo l'orario.
    ACTV_DELAY: corsa (boatKey) → { m: minuti di ritardo (negativo = in anticipo), t: quando l'ho misurato } */
 const ACTV_DELAY = new Map();
@@ -8645,9 +8628,8 @@ function trkTick(force){
     actvBudget = Math.max(actvBudget, 2); actvDeadline = Math.max(actvDeadline, performance.now() + 30);
     let q = null;
     const lv = TRK.vid && ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 ? ACTV_LIVE.L.find(v => v.id === TRK.vid) : null;
-    if (lv){ const old = TRK.lq; q = { pos: liveNow(lv), ang: ACTV_HDG.has(lv.id) ? ACTV_HDG.get(lv.id) : (old ? old.ang : 0) }; TRK.lq = q; }   // battello col GPS: la posizione vera
-    else if (TRK.vid && TRK.lq) q = TRK.lq;   // GPS un attimo assente: resta dov'era, non salta sulla stima
-    else if (TRK.raw) q = boatPos(TRK.raw, romeMinNow());
+    if (lv){ const old = TRK.lq; q = { pos: [lv.lng, lv.lat], ang: ACTV_HDG.has(lv.id) ? ACTV_HDG.get(lv.id) : (old ? old.ang : 0) }; TRK.lq = q; }   // battello col GPS: la posizione vera
+    else if (TRK.vid && TRK.lq) q = TRK.lq;   // GPS un attimo assente: resta dov'era
     if (!q){ if (!TRK.ended){ TRK.ended = true; map.getSource("trkboat").setData({ type: "FeatureCollection", features: [] }); if (map.getSource("trk3d")) map.getSource("trk3d").setData({ type: "FeatureCollection", features: [] }); toast("Corsa arrivata al capolinea"); } return null; }
     TRK.n = (TRK.n || 0) + 1;
     if (force || TRK.n % 2 === 0) map.getSource("trkboat").setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { img: TRK.img, a: q.ang }, geometry: { type: "Point", coordinates: q.pos } }] });
@@ -8667,14 +8649,15 @@ function trackBoat(b){
 // tabella delle prossime fermate: toglie quelle già passate e dice tra quanti minuti arriva alla prossima
 function trkList(){
   const st = CORSA_ST; if (!st || !TRK || TRK.kind !== "boat" || st.edit || DRAW) return;
-  let t = romeMinNow(); const hm = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const R = TRK.raw && ACTV_DELAY.get(boatKey(TRK.raw)), rit = R && Date.now() - R.t < 90000 ? Math.round(R.m) : 0;   // ritardo vero, dal GPS
+  let t = romeMinNow() - rit; const hm = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
   const a0 = hm(st.F[0] && st.F[0].arr); if (a0 !== null){ if (t < a0 - 600) t += 1440; else if (t > a0 + 600) t -= 1440; }
   let cut = 0; while (cut < st.F.length - 1){ const a = hm(st.F[cut].arr); if (a === null || a + 0.5 > t) break; cut++; }
   if (cut){ st.F = st.F.slice(cut); st.pts = st.pts.slice(cut); corsaPaint(); }
   corsaList();
   const a = hm(st.F[0] && st.F[0].arr), sm = document.querySelector("#cbList .cbRow.first .cbN small");
   if (sm && a !== null){ const d = Math.round(a - t); sm.textContent = d <= 0 ? "in arrivo adesso" : "prossima fermata · tra " + d + " min"; }
-  const nf = st.F.length - 1; $("#cbNote").textContent = (nf <= 0 ? "Ultima fermata" : nf === 1 ? "1 fermata" : nf + " fermate") + " fino al capolinea \u00b7 orari ufficiali, senza ritardi";
+  const nf = st.F.length - 1; $("#cbNote").textContent = (nf <= 0 ? "Ultima fermata" : nf === 1 ? "1 fermata" : nf + " fermate") + " fino al capolinea \u00b7 " + (!R ? "orari ufficiali" : Math.abs(rit) < 2 ? "in orario" : rit > 0 ? "in ritardo di " + rit + " min" : "in anticipo di " + -rit + " min");
 }
 function trackFriend(nome){
   const f = FR_LOC.find(x => x.nome === nome); if (!f || !map) return;
@@ -8702,12 +8685,15 @@ function actvStart(){
   if (!actvLiveT){ actvLive(); actvLiveT = setInterval(() => { if (!document.hidden) actvLive(); }, 10000); }
 }
 function actvStop(){ clearInterval(actvFetchT); clearInterval(actvAnimT); clearInterval(actvLiveT); actvFetchT = actvAnimT = actvLiveT = null; }
-/* posizioni VERE dei battelli ACTV: GPS di bordo dal feed ufficiale GTFS-Realtime (tpl.actv.it), ogni 10 secondi.
-   Ogni battello dell'orario prende la posizione GPS del battello vero della stessa linea più vicino; Alilaguna resta stimato. */
-let ACTV_LIVE = null, actvLiveT = null;
+/* posizioni VERE dei battelli ACTV: GPS di bordo dal feed ufficiale GTFS-Realtime (tpl.actv.it), ogni 10 secondi, con la funzione `actv-live`.
+   Se ACTV non risponde per 90 secondi i battelli spariscono: mai posizioni inventate. Alilaguna non pubblica il GPS, quindi sulla mappa non c'è. */
+let ACTV_LIVE = null, actvLiveT = null, actvAvv = 0;
 async function actvLive(){ if (CV_GTV) return; /* in GTVenice niente aggiornamenti in sottofondo */
-  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv-live", {}, 12000), j = await r.json();
-    if (j && Array.isArray(j.battelli)){ ACTV_LIVE = { t: Date.now(), at: j.at * 1000, L: j.battelli.map(a => ({ lat: a[0], lng: a[1], br: a[2], kmh: a[3], linea: String(a[4] || ""), col: a[5], id: a[6], age: a[7], stop: a[8] })) }; actvPaint(); } }catch(e){}
+  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv-live", {}, 12000), j = await r.json(); if (!j || !Array.isArray(j.battelli)) throw 0;
+    ACTV_LIVE = { t: Date.now(), at: j.at * 1000, L: j.battelli.map(a => ({ lat: a[0], lng: a[1], br: a[2], linea: String(a[4] || ""), id: a[6], age: a[7], stop: a[8], trip: a[9], seq: a[10] })) };
+    const C = new Set((actvRaw || []).map(b => b[6])); if (ACTV_LIVE.L.some(v => v.trip && !C.has(v.trip)) && Date.now() - (actvLive.f || 0) > 20000){ actvLive.f = Date.now(); actvFetch(); }   // corsa appena cominciata
+    actvPaint();
+  }catch(e){ actvPaint(); if (!actvAvv && LY.actv && appMode === "nautica" && (!ACTV_LIVE || Date.now() - ACTV_LIVE.t > 90000)){ actvAvv = 1; toast("Le posizioni dei battelli ACTV ora non arrivano"); } }
 }
 // direzione del battello GPS: quella del suo tragitto (la rotta del feed spesso è sbagliata o vecchia).
 // 1) sul tragitto della sua corsa, nel punto più vicino a dove è davvero; 2) senza corsa, da dove si è mosso; 3) altrimenti l'ultima nota
@@ -8734,14 +8720,7 @@ function gpsHeading(v, b){
   if (ang === null) ang = ACTV_HDG.has(v.id) ? ACTV_HDG.get(v.id) : (v.br != null ? v.br : 0);
   ACTV_HDG.set(v.id, ang); return ang;
 }
-// posizione stimata adesso dal GPS: dall'ultimo punto avanza lungo la sua direzione per i secondi passati (massimo 40 s)
-function liveNow(v){
-  const br = ACTV_HDG.has(v.id) ? ACTV_HDG.get(v.id) : v.br;
-  if (!v.kmh || br == null) return [v.lng, v.lat];
-  const sec = Math.min(40, v.age + (Date.now() - ACTV_LIVE.t) / 1000), d = v.kmh / 3.6 * sec, r = br * Math.PI / 180;
-  return [v.lng + Math.sin(r) * d / (111320 * Math.cos(v.lat * Math.PI / 180)), v.lat + Math.cos(r) * d / 111320];
-}
-setTimeout(() => { if (appMode === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); } }, 3000);
+setTimeout(() => { if (appMode === "nautica" && LY.fermate) loadFermate(); if (appMode === "nautica" && LY.actv) actvStart(); }, 3000);
 /* ---------- taxi acqueo: richiesta a tutti i tassisti convenzionati, il primo che accetta prende la corsa ---------- */
 let TX = { da: null, a: null, pax: 2, est: null }, txRide = store.get("ln_taxi_ride", null), txTimer = null, txBoard = null, txOn = store.get("ln_taxi_on", true), txSeen = [];
 const TX_AIRPORT = [45.5008, 12.3373], TX_LIDO = [45.4177, 12.3683], TX_MURANO = [45.4560, 12.3530];
@@ -9842,8 +9821,8 @@ function layerVis(){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non se
     "fondo": n && dep,
     "route": n, "route-case": n,
     "poi": n && foodOn, "poi-label": n && foodOn,
-    "sensi": n, "fermate": appMode === "trasporti" || (n && LY.actv), "fermate-lbl": appMode === "trasporti" || (n && LY.actv),
-    "battelli": n && (LY.actv || LY.alilaguna), "battelli-lbl": n && (LY.actv || LY.alilaguna), "battelli-gps": n && LY.actv, "battelli3d": n && (LY.actv || LY.alilaguna), "trk3d": n, "traghetti": n && LY.gondole !== false,
+    "sensi": n, "fermate": appMode === "trasporti" || (n && LY.fermate), "fermate-lbl": appMode === "trasporti" || (n && LY.fermate),
+    "battelli": n && LY.actv, "battelli-lbl": n && LY.actv, "battelli3d": n && LY.actv, "trk3d": n, "traghetti": n && LY.gondole !== false,
     "aero": n,
     "partners": appMode === "market" && !!DLVSEL, "partners-lbl": appMode === "market" && !!DLVSEL, "dlv": appMode === "market", "dlv-lbl": appMode === "market"
   };
@@ -9999,7 +9978,7 @@ const FADE_P = { circle: ["circle-opacity", "circle-stroke-opacity"], symbol: ["
   "fill-extrusion": ["fill-extrusion-opacity"], raster: ["raster-opacity"] };
 const FADE_O = {}, FADE_T = {};
 function fadeVis(id, show){
-  const L = map && map.getLayer(id); if (!L) return;
+  const L = map && map.getLayer(id); if (!L || (show && typeof NV !== "undefined" && NV.on && !nvTiene(L))) return;   // spento finché si naviga (navvista.js)
   const vis = map.getLayoutProperty(id, "visibility") !== "none", props = FADE_P[L.type] || [];
   if (!FADE_O[id]){ FADE_O[id] = {}; props.forEach(pr => { const v = map.getPaintProperty(id, pr); FADE_O[id][pr] = v === undefined ? 1 : v; }); }
   const want = show ? "in" : "out"; if (FADE_T[id] && FADE_T[id].w === want) return;
@@ -10179,7 +10158,7 @@ function paintMini(){
   let vx = tx("vxAvg"), vi = tx("vxInfo"), m = vi.match(/ a ([\d.,]+ ?k?m)/);
   const inTratta = !!tx("vxTr");   // dentro una tratta controllata: la media; fuori: quanto manca al prossimo velox
   $("#mwVx").textContent = inTratta ? vx : m ? m[1] : "–";
-  $("#mwVxL").textContent = inTratta ? "media tratta" : "velox";
+  $("#mwVxL").textContent = inTratta ? "Media tratta" : "Velox";
   { const tv = tx("tVal"); $("#mwTide").innerHTML = tv && tv !== "–" ? esc(tv) + '<span class="mwU">cm</span>' : "–"; }   // marea in centimetri
   $("#mwDep").textContent = tx("dUnder") || "–";
   w.querySelector('[data-mw="vx"]').className = "mwc " + st("i-velox");
@@ -17165,6 +17144,8 @@ function pzaCasa(T, q, k, B){ const mio = k === "Z" ? "N" : k, D = PZA.F[mio] ||
     put("coppi", [c(w[1], H), c(w[2], H), c(p1, H + alto), c(p0, H + alto)], [[0, 0], [Lg, 0], [Lg, g], [0, g]]); put("coppi", [c(w[3], H), c(w[0], H), c(p0, H + alto), c(p1, H + alto)], [[0, 0], [Lg, 0], [Lg, g], [0, g]]); put("R", [c(w[0], H), c(w[1], H), c(p0, H + alto)], [[.02, .3], [.04, .3], [.03, .31]]); put("R", [c(w[2], H), c(w[3], H), c(p1, H + alto)], [[.02, .3], [.04, .3], [.03, .31]]); }
   else { const V2 = q2 => q2.slice(0, -1).map(a => new T.Vector2(a[0], a[1])), est = V2(r), bu = R.slice(1).map(V2); if (T.ShapeUtils.area(est) < 0) est.reverse(); bu.forEach(h => { if (T.ShapeUtils.area(h) > 0) h.reverse(); }); const all = est.concat(...bu); T.ShapeUtils.triangulateShape(est, bu).forEach(f => put("coppi", f.map(i => [all[i].x, all[i].y, H - .02]), f.map(i => [all[i].x, all[i].y]))); } }
 function pzaMesh(T, G, B){ const M = pzaTex(T); for (const k in B){ const b = B[k], g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i); g.computeVertexNormals(); G.add(new T.Mesh(g, M[k])); } }
+/* facciate veneziane accese (gioco, o Naviga con facciate.js): le zone rifanno solo gli edifici riconosciuti, i palazzi qualunque restano case (14.0) */
+function facSi(){ return CV_GTV || typeof FAC !== "undefined" && !FAC.no && !FAC.ko; }
 function smkBuild(T, pieces){
   const M = smkMats(T), G = new T.Group(), O = SAL_O, hide = [];
   const B = SMK_BOX, [bx0, by0] = salEN(O, B[0], B[1]), [bx1, by1] = salEN(O, B[2], B[3]);
@@ -17197,7 +17178,7 @@ function smkBuild(T, pieces){
     if (cam && q.p.rh < 15 && q.A < 280 && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 18) return;   // Loggetta del Sansovino: copriva il portale (in gioco lì si passa, `cmpBits` di gtvenice.js)
     if (penn(q)) return;
     let k = "seminario", bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; k = a.k; } });
-    if (k === "basilica" || nuova(q)){ bas.push(q); return; } if (CV_GTV && /^(seminario|proc)/.test(k)){ hide.pop(); gen.push(q); return; }   // le case attorno prendono le facciate di gtvenice.js
+    if (k === "basilica" || nuova(q)){ bas.push(q); return; } if (facSi() && /^(seminario|proc)/.test(k)){ hide.pop(); gen.push(q); return; }   // le case attorno prendono le facciate di gtvenice.js
     const def = { ducale: 25, procV: 17, procN: 20, seminario: 15 }[k];
     const H = q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : def; salBlock(T, G, q.p.rings, H, k, M); });
   gen.forEach(q => { if (!hide.some(h => salInPoly(q.p.rings, h[0], h[1]))) return; hide.push(salPole(q.p.rings)); if (q.p.rh > 5.5) pzaCasa(T, q, null, pz); });   // contengono un pezzo rifatto
@@ -17469,8 +17450,8 @@ function zoneBuild(k, T, pieces, polys){
     let st = null, bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; st = a.s; } });
     if (!st && pitch && Math.hypot(q.c[0] - pitch.c[0], q.c[1] - pitch.c[1]) < Math.max(pitch.L, pitch.W) * 0.5 + 45) st = "tribuna";
     if (!st && def.big && q.A > def.bigA && q.p.rh > 6 && q.p.rh < 35) st = def.big;
-    if (!st && CV_GTV){ const o = P.find(o => { if (o === q) return false; if (o.p.rh >= 25 && o.A > 12 && o.A < 130) return salInPoly(q.p.rings, ...pol(o)); return anch.some(a => Math.hypot(o.c[0] - a.x, o.c[1] - a.y) < a.r) && salInPoly(q.p.rings, ...pol(o)); }); if (o){ st = anch.length ? anch[0].s : null; q.den = 1 - .004 * (++dentro); } }   // pianta intera di una chiesa: si rifà con le sue parti, altrimenti restava un buco
-    if (!st && CV_GTV) return;   // nel gioco i palazzi qualunque prendono le facciate veneziane di gtvenice.js (13.7, richiesta di Pietro: quelli rifatti qui erano troppo semplici)
+    if (!st && facSi()){ const o = P.find(o => { if (o === q) return false; if (o.p.rh >= 25 && o.A > 12 && o.A < 130) return salInPoly(q.p.rings, ...pol(o)); return anch.some(a => Math.hypot(o.c[0] - a.x, o.c[1] - a.y) < a.r) && salInPoly(q.p.rings, ...pol(o)); }); if (o){ st = anch.length ? anch[0].s : null; q.den = 1 - .004 * (++dentro); } }   // pianta intera di una chiesa: si rifà con le sue parti, altrimenti restava un buco
+    if (!st && facSi()) return;   // nel gioco i palazzi qualunque prendono le facciate veneziane di gtvenice.js (13.7, richiesta di Pietro: quelli rifatti qui erano troppo semplici)
     nas(); let mat = st ? M[st] : null;
     if (!mat){ const h = Math.abs(Math.round(q.c[0] * 7 + q.c[1] * 13)) % M.palazzi.length; mat = M.palazzi[h]; }
     const H = q.p.rh > 3 && q.p.rh < 45 ? q.p.rh : ({ chiesa: 18, loggia: 11, garage: 18, tribuna: 12, procN: 14 }[st] || 12), k = q.den, RR = k ? q.p.rings.map(r => r.map(v => [q.c[0] + (v[0] - q.c[0]) * k, q.c[1] + (v[1] - q.c[1]) * k])) : q.p.rings;   // piante una sull'altra: qualche centimetro più dentro, se no i muri si mischiano
@@ -17537,7 +17518,7 @@ function polBuild(d, T, pieces){
     const c = salCtrR(p.rings[0]), dd = Math.hypot(c[0] - p0[0], c[1] - p0[1]); if (dd < bd){ bd = dd; best = p; } });
   if (!best) return { group: G, hide: [] };
   const H = best.rh > 3 && best.rh < 45 ? best.rh : 12, inZone = d.decor;
-  if (CV_GTV){   // nel gioco l'edificio ha la facciata veneziana (13.7): qui solo l'insegna sul muro e la bandiera
+  if (facSi()){   // nel gioco l'edificio ha la facciata veneziana (13.7): qui solo l'insegna sul muro e la bandiera
     const sg = polSign(T, d.k, best.rings[0], H), r = best.rings[0], c = salCtrR(r); let L = 0, a = r[0], b = r[1]; for (let i = 1; i < r.length; i++){ const l = Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (l > L){ L = l; a = r[i - 1]; b = r[i]; } }
     const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L; if (salInPoly(best.rings, mx + nx * .4, my + ny * .4)){ nx = -nx; ny = -ny; }
     sg.scale.setScalar(.5); sg.position.set(mx + nx * .38, 3.75, -(my + ny * .38)); G.add(sg); const v = r[0]; G.add(polFlag(T, M, v[0] + (c[0] - v[0]) * .12, 0, -(v[1] + (c[1] - v[1]) * .12), Math.max(H, 13) + 6)); return { group: G, hide: [] }; }
@@ -17552,9 +17533,9 @@ function milBuild(d, T, pieces){
   const O = SAL_O, M = polMats(T), G = new T.Group(), hide = [], poly = d.poly.map(q => salEN(O, q[0], q[1]));
   let big = null;
   pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (!salInPoly([poly], c[0], c[1])) return;
-    const H = p.rh > 3 && p.rh < 45 ? p.rh : 10; if (!CV_GTV){ salBlock(T, G, p.rings, H, "_m", Object.assign({}, M, { _m: M.cas.militare })); hide.push(salPole(p.rings)); }
+    const H = p.rh > 3 && p.rh < 45 ? p.rh : 10; if (!facSi()){ salBlock(T, G, p.rings, H, "_m", Object.assign({}, M, { _m: M.cas.militare })); hide.push(salPole(p.rings)); }
     const A = salAreaR(p.rings[0]); if (!big || A > big.A) big = { p, A, H, c }; });
-  if (big){ const r = big.p.rings[0], v = r[0]; G.add(polFlag(T, M, v[0] + (big.c[0] - v[0]) * 0.1, CV_GTV ? 0 : big.H, -(v[1] + (big.c[1] - v[1]) * 0.1), CV_GTV ? Math.max(big.H, 13) + 6 : 8)); }
+  if (big){ const r = big.p.rings[0], v = r[0]; G.add(polFlag(T, M, v[0] + (big.c[0] - v[0]) * 0.1, facSi() ? 0 : big.H, -(v[1] + (big.c[1] - v[1]) * 0.1), facSi() ? Math.max(big.H, 13) + 6 : 8)); }
   return { group: G, hide };
 }
 // aeroporto Nicelli (dalle 2 foto di Pietro + OpenStreetMap, dati/nicelli.json): aerostazione razionalista bianca con la torre a vetri a sinistra,
@@ -18450,9 +18431,9 @@ function verdeTick(){
   if (VERDE.g.parent !== SAL.scene){ SAL.scene.add(VERDE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; VERDE.at = null; }
   // centro: il personaggio in GTVenice, altrimenti il centro della mappa; si rifà dopo 120 m
   const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat);
-  const R = window.CV_GTV ? (window.GTV_Q ? window.GTV_Q.albR : 650) : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
+  const R = window.CV_GTV ? (window.GTV_Q ? window.GTV_Q.albR : 650) : NV.on ? NV.R : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
   if (map.getZoom() < 14.3){ return; }
-  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && (window.CV_GTV ? R === VERDE.at[2] : Math.abs(R - VERDE.at[2]) < 150)) return;
+  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && (window.CV_GTV ? R === VERDE.at[2] : (NV.on || Math.abs(R - VERDE.at[2]) < 150))) return;
   VERDE.at = [ce, cn, R];
   const L = [], add = t => { const d = Math.hypot(t.e - ce, t.n - cn); if (d < R) L.push([d, t]); };
   VERDE.osm.forEach(add);
@@ -18731,7 +18712,7 @@ function pontiTick(){
   if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
   if (!gtv && map.getZoom() < 15.5){ if (PONTI.g) PONTI.g.visible = false; return; }
   if (PONTI.g){ PONTI.g.visible = true; if (PONTI.g.parent !== SAL.scene){ SAL.scene.add(PONTI.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } }
-  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? (window.GTV_Q ? window.GTV_Q.ponti : 320) : 600, now = Date.now();
+  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? (window.GTV_Q ? window.GTV_Q.ponti : 320) : NV.on ? NV.R + 40 : 600, now = Date.now();
   if (PONTI.job) return;   // una ricostruzione a pezzi è già in corso
   // si rifà dopo 70 m, o ogni 5 s finché arrivano tessere nuove
   if (PONTI.at && Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) < 70 && now - PONTI.t < 5000 * (gtv ? 2 ** Math.min(3, PONTI.same || 0) : 1)) return;   // in gioco, se non cambia niente, si guarda sempre più di rado
@@ -21385,7 +21366,7 @@ const TR_SEL = {
 const VP_NOMI = { "f te nove": "Fondamente Nove", "p le roma": "Piazzale Roma", "lido s m e": "Lido Santa Maria Elisabetta", "lido s nicolo ferry": "Lido San Nicolò Ferry", "lido s nicolo": "Lido San Nicolò", "lazzaretto n": "Lazzaretto Nuovo", "lazzaretto": "Lazzaretto Nuovo", "capannone": "Sant'Erasmo Capannone", "bacini": "Bacini - Arsenale Nord", "orto": "Madonna dell'Orto",
   "ferrovia compartimentale": "Ferrovia", "ferrovia compartimentale ex f30": "Ferrovia", "zattere gesuati": "Zattere", "s zaccaria": "San Zaccaria", "s marco san zaccaria": "San Zaccaria", "s marco": "San Marco Giardinetti", "s marco giardinetti": "San Marco Giardinetti", "s marco vallaresso": "San Marco Vallaresso", "s alvise": "Sant'Alvise", "s angelo": "Sant'Angelo", "s basilio": "San Basilio",
   "s erasmo capannone": "Sant'Erasmo Capannone", "s erasmo chiesa": "Sant'Erasmo Chiesa", "s erasmo punta vela": "Sant'Erasmo Punta Vela", "s erasmo forte mass": "Sant'Erasmo Forte Massimiliano", "s giobbe": "San Giobbe", "s giorgio": "San Giorgio", "s lazzaro": "San Lazzaro", "s marcuola casino": "San Marcuola - Casinò", "s maria del giglio": "Santa Maria del Giglio",
-  "s maria del mare ferry": "Santa Maria del Mare Ferry", "s marta": "Santa Marta", "s pietro di castello": "San Pietro di Castello", "s samuele": "San Samuele", "s servolo": "San Servolo", "s silvestro": "San Silvestro", "s stae": "San Stae", "san stae": "San Stae", "s toma": "San Tomà", "s elena stadio penzo": "Sant'Elena - Stadio Penzo", "s elena": "Sant'Elena - Stadio Penzo" };
+  "s maria del mare ferry": "Santa Maria del Mare Ferry", "s marta": "Santa Marta", "s pietro di castello": "San Pietro di Castello", "s samuele": "San Samuele", "s servolo": "San Servolo", "s silvestro": "San Silvestro", "s stae": "San Stae", "san stae": "San Stae", "s toma": "San Tomà", "s elena stadio penzo": "Sant'Elena - Stadio Penzo", "s elena": "Sant'Elena - Stadio Penzo", "s elena c": "Sant'Elena - Stadio Penzo" };
 const vpBase = n => cleanDir(String(n || "").replace(/^per\s+/i, "").replace(/\s*A RICHIEST\w*$/i, "").replace(/[.\s]+$/, "")).trim();
 const vpNome = n => { const b = vpBase(n); return VP_NOMI[norm(b)] || b; };
 const VPB = { L: null, st: [], t: null, seq: 0 };
